@@ -1,0 +1,47 @@
+name: Build Windows EXE
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main ]
+
+jobs:
+  build:
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: 'pip'
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements-build.txt
+
+      - name: Build EXE
+        run: |
+          pyinstaller --noconfirm --clean PixelDesktopCat.spec
+
+      - name: Prepare portable package
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force release | Out-Null
+          Copy-Item dist\PixelDesktopCat.exe release\PixelDesktopCat.exe
+          Copy-Item README.txt release\README.txt
+          Compress-Archive -Path release\* -DestinationPath PixelDesktopCat_Portable.zip -Force
+
+      - name: Upload EXE
+        uses: actions/upload-artifact@v4
+        with:
+          name: PixelDesktopCat-Windows
+          path: |
+            release/PixelDesktopCat.exe
+            PixelDesktopCat_Portable.zip
+          if-no-files-found: error
+          retention-days: 30
